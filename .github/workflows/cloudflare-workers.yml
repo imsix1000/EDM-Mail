@@ -1,0 +1,52 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: Mail-main
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: |
+          npm ci || true
+          npm install --legacy-peer-deps
+
+      - name: Build OpenNext (Workers)
+        run: npx open-next@latest build --target cloudflare
+
+      - name: Set Worker Secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ACCESS_PASSWORD: ${{ secrets.ACCESS_PASSWORD }}
+          ACCESS_JWT_SECRET: ${{ secrets.ACCESS_JWT_SECRET }}
+          DOMAIN: ${{ secrets.DOMAIN }}
+        run: |
+          echo "$RESEND_API_KEY" | npx wrangler secret put RESEND_API_KEY
+          echo "$ACCESS_PASSWORD" | npx wrangler secret put ACCESS_PASSWORD
+          echo "$ACCESS_JWT_SECRET" | npx wrangler secret put ACCESS_JWT_SECRET
+          echo "$DOMAIN" | npx wrangler secret put DOMAIN
+
+      - name: Deploy with Wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
